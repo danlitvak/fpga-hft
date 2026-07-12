@@ -84,9 +84,10 @@ the September board session.
   green badge = reproducible, working.
 
 ## 6. Reproduce
-- Repo: `<<TODO: link>>`
-- Sim loop: `python sim/smoke/runtest.py` (see `sim/README.md`).
-- Synthesis: Quartus Prime Lite 25.1, target `10M50DAF484C7G`.
+- Repo: https://github.com/danlitvak/fpga-hft
+- Sim loop: `python tb/<suite>/runtest.py` for any of `parser`, `order_book`,
+  `signal_engine`, `risk_check`, `integration` (see `sim/README.md` for setup).
+- Synthesis: Quartus Prime Lite 25.1, target `10M50DAF484C7G` (September).
 
 ## 7. Demo
 - Interactive (browser): `<<TODO: Verilator→WASM virtual board — flip switches, send packets>>`

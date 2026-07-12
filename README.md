@@ -1,5 +1,7 @@
 # FPGA Market Data Processor (DE10-Lite)
 
+[![sim](https://github.com/danlitvak/fpga-hft/actions/workflows/sim.yml/badge.svg)](https://github.com/danlitvak/fpga-hft/actions/workflows/sim.yml)
+
 A SystemVerilog streaming pipeline on the Intel MAX 10 (DE10-Lite) that models the
 real low-latency trading hot path — **feed handler → order book → signal → risk check**
 — in hardware pipelines instead of sequential software loops.
