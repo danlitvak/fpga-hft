@@ -10,7 +10,7 @@ Record measurements as each pipeline version lands.
 | Parser        | 1 cycle (sim-measured) | 1 msg/cycle sustained (100 msgs in 101 cyc) | TBD (Quartus, Sept) | TBD (Quartus, Sept) | 9/9 cocotb tests |
 | Book update   | 2 cycles (sim-measured) | 1 msg/cycle sustained (100 msgs in 102 cyc) | TBD (Quartus, Sept) | TBD (Quartus, Sept) | 12/12 cocotb tests, 8 levels/side |
 | Signal engine | 1 cycle (sim-measured) | 1 msg/cycle sustained (100 beats in 101 cyc) | TBD (Quartus, Sept) | TBD (Quartus, Sept) | 9/9 cocotb tests |
-| Risk check    | —        | —           | —    | —        |       |
+| Risk check    | 1 cycle (sim-measured) | 1 order/cycle sustained (100 orders in 101 cyc) | TBD (Quartus, Sept) | TBD (Quartus, Sept) | 12/12 cocotb tests, stateful |
 | Full pipeline | —        | —           | —    | —        |       |
 
 Target reference: parser 1 cyc / 1 msg-per-cyc, book 2 cyc, signal 1 cyc, risk 1 cyc,
@@ -99,6 +99,26 @@ full pipeline ~5 cyc latency at 1 msg/cycle.
   fires), fixed-point exactness (odd sums, 0xFFFF+0xFFFF), one-sided/empty
   books, crossed + touching (==) books never fire, 500-snapshot random
   scoreboard, backpressure. On-board LED mapping of sig happens in September.
+
+### 2026-07-12 — Step 7 (sim subset) DONE: hardware risk gate (12/12 green)
+- `rtl/risk_check.sv`: four **parallel** pre-trade checks — order size, price
+  band, signed position limit (longs *and* shorts), cumulative-notional cap
+  (the sim-feasible stand-in for the plan's daily-loss limit; a true P&L gate
+  needs marked-to-market state — noted as future work). `reject_reasons`
+  reports *every* failing check, which is free in hardware (parallel guards,
+  not a software priority chain).
+- The interesting property: state updates on accepted orders at the same edge
+  the decision registers, so back-to-back orders at 1/cycle are each judged
+  against post-previous-order state — no stale-state hazard. Pinned by
+  `test_sustained_throughput` (100 stateful orders, 101 cycles, exact model).
+- **Measured (Icarus sim):** latency **1 cycle** (asserted exact); **100
+  orders in 101 cycles ≈ 0.99/cycle**.
+- Verification: golden `RiskModel`; every limit tested at boundary−1 /
+  boundary / boundary+1 (`==` accepts everywhere); rejects proven not to move
+  position or burn notional budget; multi-reason rejects; `order_req=0`
+  pass-through beats; 500-beat boundary-heavy random scoreboard; backpressure.
+- Testbench builds the DUT with tight limits via RTL parameter overrides
+  (cocotb `parameters=`) — boundaries reachable in a handful of beats.
 
 ### 2026-06-26 — Sim environment validated
 - Installed Icarus Verilog 11.0.0 + GTKWave 3.3.100 (Chocolatey, admin shell).

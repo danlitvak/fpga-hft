@@ -93,6 +93,49 @@ class BookModel:
         }
 
 
+RJ_SIZE, RJ_BAND, RJ_POS, RJ_NOTIONAL = 1, 2, 4, 8  # reject_reasons bits
+
+
+class RiskModel:
+    """Mirror of rtl/risk_check.sv: stateful pre-trade limit gate."""
+
+    def __init__(self, max_order_qty, px_min, px_max, pos_limit, notional_limit):
+        self.max_order_qty = max_order_qty
+        self.px_min = px_min
+        self.px_max = px_max
+        self.pos_limit = pos_limit
+        self.notional_limit = notional_limit
+        self.position = 0        # signed shares; buy +, sell -
+        self.notional_used = 0   # cumulative px*qty of ACCEPTED orders
+
+    def check(self, req, side=0, px=0, qty=0):
+        """One input beat. req=0 beats pass through untouched.
+
+        Returns the expected output beat {checked, accept, reject_reasons,
+        position, notional_used} with post-decision state.
+        """
+        if not req:
+            return {"checked": 0, "accept": 0, "reject_reasons": 0,
+                    "position": self.position,
+                    "notional_used": self.notional_used}
+        reasons = 0
+        if qty == 0 or qty > self.max_order_qty:
+            reasons |= RJ_SIZE
+        if px < self.px_min or px > self.px_max:
+            reasons |= RJ_BAND
+        new_pos = self.position + (qty if side else -qty)
+        if abs(new_pos) > self.pos_limit:
+            reasons |= RJ_POS
+        if self.notional_used + px * qty > self.notional_limit:
+            reasons |= RJ_NOTIONAL
+        accept = reasons == 0
+        if accept:
+            self.position = new_pos
+            self.notional_used += px * qty
+        return {"checked": 1, "accept": int(accept), "reject_reasons": reasons,
+                "position": self.position, "notional_used": self.notional_used}
+
+
 class SignalModel:
     """Mirror of rtl/signal_engine.sv: fixed-point decision math + signal."""
 

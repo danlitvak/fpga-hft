@@ -39,7 +39,7 @@ Each step adds to the pipeline. Check off as completed.
 - [x] **4. Imbalance signal engine** — `bid_qty − ask_qty` → BUY/SELL/HOLD on LEDs *(sim ✅ 2026-07-12: 1-cycle stage, 9 cocotb tests; LED mapping = board work, Sept)*
 - [ ] **5. Latency counter** — cycles from input-valid to output-valid, on HEX
 - [ ] **6. Pipelined feed handler** — pipeline registers, backpressure, hazards, timing closure (target 1 msg/cycle after fill)
-- [ ] **7. Hardware risk-check module** — max order size, price band, max position, daily loss → accept/reject
+- [x] **7. Hardware risk-check module** — max order size, price band, max position, daily loss → accept/reject *(sim ✅ 2026-07-12: 1-cycle stateful gate, 12 cocotb tests; notional cap stands in for daily-loss P&L)*
 - [ ] **8. Python → FPGA fake exchange feed** — Python generates updates/bursts → UART → FPGA → out
 - [ ] **9. Mini matching engine** *(optional, hardest)* — match when `buy_price >= sell_price`; FIFO, state machines, price-time priority
 
