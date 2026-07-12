@@ -35,7 +35,7 @@ Each step adds to the pipeline. Check off as completed.
 
 - [x] **1. Binary market-data parser** — bit slicing, field extraction, valid/ready handshakes, testbench verification *(sim ✅ 2026-07-12: 1-cycle latency, 1 msg/cycle, 9 cocotb tests)*
 - [ ] **2. Fixed-point price calculator** — midprice / spread / imbalance; overflow, signed vs unsigned, combinational vs pipelined
-- [ ] **3. Mini order book** — best bid/ask + qty tracker, 8 → 16/32 levels; register files, priority encoders, comparators
+- [x] **3. Mini order book** — best bid/ask + qty tracker, 8 → 16/32 levels; register files, priority encoders, comparators *(sim ✅ 2026-07-12: 2-cycle latency, 1 msg/cycle, 12 cocotb tests)*
 - [ ] **4. Imbalance signal engine** — `bid_qty − ask_qty` → BUY/SELL/HOLD on LEDs
 - [ ] **5. Latency counter** — cycles from input-valid to output-valid, on HEX
 - [ ] **6. Pipelined feed handler** — pipeline registers, backpressure, hazards, timing closure (target 1 msg/cycle after fill)

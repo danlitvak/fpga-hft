@@ -8,7 +8,7 @@ Record measurements as each pipeline version lands.
 | Module        | Latency  | Throughput  | fmax | LEs used | Notes |
 |---------------|----------|-------------|------|----------|-------|
 | Parser        | 1 cycle (sim-measured) | 1 msg/cycle sustained (100 msgs in 101 cyc) | TBD (Quartus, Sept) | TBD (Quartus, Sept) | 9/9 cocotb tests |
-| Book update   | —        | —           | —    | —        |       |
+| Book update   | 2 cycles (sim-measured) | 1 msg/cycle sustained (100 msgs in 102 cyc) | TBD (Quartus, Sept) | TBD (Quartus, Sept) | 12/12 cocotb tests, 8 levels/side |
 | Signal engine | —        | —           | —    | —        |       |
 | Risk check    | —        | —           | —    | —        |       |
 | Full pipeline | —        | —           | —    | —        |       |
@@ -60,6 +60,26 @@ full pipeline ~5 cyc latency at 1 msg/cycle.
   proper exit code, so CI can't show green on red.
 - fmax / LE usage: needs Quartus (September, in person). Sim covers function +
   cycle counts only.
+
+### 2026-07-12 — Step 3 DONE: mini order book (12/12 green)
+- `rtl/order_book.sv`: 8 price levels/side in a **register file** (all entries
+  visible in one cycle for match + best-of; BRAM would serialize), CAM-style
+  price match, priority encoders for hit/free-slot, comparator best-of tree.
+- Semantics: ADD (merge saturating at 4095 / allocate / drop-on-full),
+  MODIFY (qty=0 deletes; miss drops), DELETE (miss drops), RSVD + malformed
+  (`msg_valid_flag=0`) drop. One snapshot beat out per message with
+  best bid/ask px+qty+valid, `crossed`, `dropped`.
+- Microarchitecture: regfile written at the accept edge (match is combinational
+  on the input — the likely critical path for Quartus later), best-of tree
+  registered the following edge → **2-cycle latency**, matches the plan target.
+  Whole-pipeline stall on `m_valid && !m_ready`, so backpressure loses nothing.
+- **Measured (Icarus sim):** latency **2 cycles** (asserted exactly, not just
+  logged); **100 msgs in 102 cycles ≈ 0.98 msg/cycle** (1/cycle steady state).
+- Verification: golden `BookModel` (tb/common/models.py) scoreboards *every*
+  output beat field-for-field; 600-op weighted-random soak + directed edge
+  cases: empty-book ops, full depth (9th price drops, merge-on-full works),
+  crossed books (flag raise/clear incl. the == boundary), qty saturation,
+  malformed frames, backpressure with full scoreboard.
 
 ### 2026-06-26 — Sim environment validated
 - Installed Icarus Verilog 11.0.0 + GTKWave 3.3.100 (Chocolatey, admin shell).
