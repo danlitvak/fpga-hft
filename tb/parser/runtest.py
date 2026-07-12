@@ -6,9 +6,10 @@
 """
 
 import os
+import sys
 from pathlib import Path
 
-from cocotb_tools.runner import get_runner
+from cocotb_tools.runner import get_results, get_runner
 
 HERE = Path(__file__).parent
 ROOT = HERE.parents[1]                 # repo root
@@ -27,13 +28,17 @@ def main():
         timescale=TIMESCALE,
         waves=WAVES,
     )
-    runner.test(
+    results = runner.test(
         hdl_toplevel="parser",
         test_module="test_parser",
         test_dir=HERE,
         timescale=TIMESCALE,
         waves=WAVES,
     )
+    # cocotb's runner does not raise on test failures; propagate a real
+    # exit code so CI (and humans) can't mistake red for green.
+    _, failed = get_results(results)
+    sys.exit(1 if failed else 0)
 
 
 if __name__ == "__main__":

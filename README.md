@@ -33,7 +33,7 @@ docs/       Engineering build log + per-step measurements
 
 Each step adds to the pipeline. Check off as completed.
 
-- [ ] **1. Binary market-data parser** — bit slicing, field extraction, valid/ready handshakes, testbench verification
+- [x] **1. Binary market-data parser** — bit slicing, field extraction, valid/ready handshakes, testbench verification *(sim ✅ 2026-07-12: 1-cycle latency, 1 msg/cycle, 9 cocotb tests)*
 - [ ] **2. Fixed-point price calculator** — midprice / spread / imbalance; overflow, signed vs unsigned, combinational vs pipelined
 - [ ] **3. Mini order book** — best bid/ask + qty tracker, 8 → 16/32 levels; register files, priority encoders, comparators
 - [ ] **4. Imbalance signal engine** — `bid_qty − ask_qty` → BUY/SELL/HOLD on LEDs

@@ -181,6 +181,131 @@ async def test_backpressure(dut):
 
 
 @cocotb.test()
+async def test_idle_gaps(dut):
+    """Idle cycles between messages: no spurious/duplicate output beats."""
+    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
+    await reset_dut(dut)
+    dut.m_ready.value = 1
+
+    n = 50
+    cases = [rand_fields() for _ in range(n)]
+    sink = []
+    cocotb.start_soon(output_monitor(dut, sink))
+
+    for c in cases:
+        dut.s_data.value = pack(c)
+        dut.s_valid.value = 1
+        while True:
+            await ReadOnly()
+            sr = dut.s_ready.value
+            accepted = sr.is_resolvable and int(sr) == 1
+            await RisingEdge(dut.clk)
+            if accepted:
+                break
+        dut.s_valid.value = 0
+        for _ in range(random.randint(0, 5)):      # random idle gap
+            await RisingEdge(dut.clk)
+
+    for _ in range(10):                            # drain, then require EXACT count
+        await RisingEdge(dut.clk)
+    assert len(sink) == n, f"gaps: {len(sink)} beats for {n} messages (dup or loss)"
+    for i, c in enumerate(cases):
+        assert sink[i] == c, f"gaps msg {i}: expected {c}, got {sink[i]}"
+
+
+@cocotb.test()
+async def test_reset_midstream(dut):
+    """rst asserted mid-stream must clear m_valid and not leak stale beats."""
+    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
+    await reset_dut(dut)
+    dut.m_ready.value = 0                          # park a beat in the output reg
+
+    stale = {"msg_type": 3, "symbol_id": 33, "price": 0xDEAD,
+             "quantity": 999, "side": 1, "valid": 1}
+    dut.s_data.value = pack(stale)
+    dut.s_valid.value = 1
+    await RisingEdge(dut.clk)                      # beat accepted (reg was empty)
+    dut.s_valid.value = 0
+    await ReadOnly()
+    assert int(dut.m_valid.value) == 1, "setup: beat should be parked in output reg"
+
+    await RisingEdge(dut.clk)
+    dut.rst.value = 1                              # sync reset while m_valid held
+    await RisingEdge(dut.clk)
+    dut.rst.value = 0
+    await ReadOnly()
+    assert int(dut.m_valid.value) == 0, "m_valid must clear on synchronous reset"
+
+    # stream one fresh message and make sure only IT comes out
+    fresh = {"msg_type": 1, "symbol_id": 2, "price": 0x0042,
+             "quantity": 7, "side": 0, "valid": 1}
+    sink = []
+    await RisingEdge(dut.clk)                      # leave ReadOnly phase first
+    cocotb.start_soon(output_monitor(dut, sink))
+    dut.m_ready.value = 1
+    await input_driver(dut, [pack(fresh)])
+    await collect(dut, sink, 1, budget=20)
+    assert len(sink) == 1 and sink[0] == fresh, (
+        f"after reset expected only {fresh}, got {sink}")
+
+
+@cocotb.test()
+async def test_sustained_throughput(dut):
+    """Measure sustained rate: n back-to-back msgs must finish in n+L cycles."""
+    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
+    await reset_dut(dut)
+    dut.m_ready.value = 1
+
+    n = 100
+    words = [pack(rand_fields()) for _ in range(n)]
+    sink = []
+    cocotb.start_soon(output_monitor(dut, sink))
+
+    cycles = 0
+    drv = cocotb.start_soon(input_driver(dut, words))
+    while len(sink) < n:
+        await RisingEdge(dut.clk)
+        cycles += 1
+        assert cycles < n + 20, f"throughput: {len(sink)}/{n} after {cycles} cycles"
+    await drv
+
+    # 1 msg/cycle + 1 cycle pipeline fill (+1 slack for monitor phasing)
+    assert cycles <= n + 2, f"sustained: {n} msgs took {cycles} cycles (target {n}+1)"
+    dut._log.info(f"Parser throughput: {n} msgs in {cycles} cycles "
+                  f"= {n/cycles:.3f} msg/cycle sustained")
+
+
+@cocotb.test()
+async def test_malformed_flag_passthrough(dut):
+    """Messages with valid=0 (malformed/heartbeat) still parse, flag low.
+
+    Policy: the parser never drops a frame - it exposes msg_valid_flag and
+    downstream stages (order book) discard flagged messages. This test pins
+    that policy: flags must arrive in-order and uncorrupted.
+    """
+    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
+    await reset_dut(dut)
+    dut.m_ready.value = 1
+
+    n = 60
+    cases = []
+    for i in range(n):
+        c = rand_fields()
+        c["valid"] = 0 if i % 3 == 0 else 1        # every 3rd malformed
+        cases.append(c)
+    sink = []
+    cocotb.start_soon(output_monitor(dut, sink))
+    await input_driver(dut, [pack(c) for c in cases])
+    await collect(dut, sink, n, budget=n + 50)
+
+    assert len(sink) >= n, f"got {len(sink)}/{n}"
+    for i, c in enumerate(cases):
+        assert sink[i] == c, f"malformed msg {i}: expected {c}, got {sink[i]}"
+        assert sink[i]["valid"] == (0 if i % 3 == 0 else 1), \
+            f"msg {i}: msg_valid_flag corrupted"
+
+
+@cocotb.test()
 async def test_latency(dut):
     """Measure and log input-accept -> output-valid latency (target: 1 cycle)."""
     cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())

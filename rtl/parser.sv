@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------------------
-// parser.sv — Step 1: binary market-data parser   (YOU implement the body)
+// parser.sv — Step 1: binary market-data parser
 //
 // Splits a packed 38-bit market-data message into typed fields, with a
 // valid/ready stream handshake on both sides.
@@ -54,24 +54,43 @@ module parser (
     localparam SIDE_B  = 1;
     localparam VALID_B = 0;
 
-    // =========================================================================
-    // TODO(you): implement the parser.
-    //   1. s_ready  : accept input unless the output register is full & stalled
-    //                 (i.e. m_valid && !m_ready).
-    //   2. on an accepted input beat: register the sliced fields, set m_valid.
-    //   3. clear m_valid when the output beat is accepted (m_valid && m_ready).
-    //   4. honor rst (synchronous, active-high): outputs idle, m_valid = 0.
+    // -------------------------------------------------------------------------
+    // Single output register stage.
     //
-    // The stub below only keeps the module legal so the testbench compiles and
-    // runs RED. Replace it.
-    // =========================================================================
-    assign s_ready        = 1'b1;
-    assign m_valid        = 1'b0;
-    assign msg_type       = 2'b0;
-    assign symbol_id      = 6'b0;
-    assign price          = 16'b0;
-    assign quantity       = 12'b0;
-    assign side           = 1'b0;
-    assign msg_valid_flag = 1'b0;
+    // s_ready: the output register can take a new message if it is empty
+    // (!m_valid) or its current beat is being drained this cycle (m_ready).
+    // This is a pass-through ready (combinational m_ready -> s_ready), which
+    // sustains 1 msg/cycle with zero bubbles; the cost is one ready-chain
+    // combinational path per stage (fine at this pipeline depth).
+    // -------------------------------------------------------------------------
+    assign s_ready = !m_valid || m_ready;
+
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            m_valid        <= 1'b0;
+            msg_type       <= '0;
+            symbol_id      <= '0;
+            price          <= '0;
+            quantity       <= '0;
+            side           <= 1'b0;
+            msg_valid_flag <= 1'b0;
+        end else begin
+            if (s_valid && s_ready) begin
+                // Accept: slice the packed word into the output register.
+                msg_type       <= s_data[TYPE_HI:TYPE_LO];
+                symbol_id      <= s_data[SYM_HI:SYM_LO];
+                price          <= s_data[PX_HI:PX_LO];
+                quantity       <= s_data[QTY_HI:QTY_LO];
+                side           <= s_data[SIDE_B];
+                msg_valid_flag <= s_data[VALID_B];
+                m_valid        <= 1'b1;
+            end else if (m_valid && m_ready) begin
+                // Output beat consumed and nothing new accepted: go empty.
+                m_valid <= 1'b0;
+            end
+            // else: hold outputs (backpressure: m_valid && !m_ready drops
+            // s_ready, so the upstream word is never lost).
+        end
+    end
 
 endmodule

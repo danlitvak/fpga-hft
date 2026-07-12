@@ -30,15 +30,19 @@ python tb\parser\runtest.py                  # run the suite
 $env:WAVES = 1; python tb\parser\runtest.py  # + waveform -> open sim_build\dump.fst in GTKWave
 ```
 
-## Tests
+## Tests (9/9 green as of 2026-07-12)
 
-| Test | Checks | On the stub |
-|------|--------|-------------|
-| `test_reset_idle`        | `m_valid` low after reset             | ✅ passes |
-| `test_directed`          | 3 known messages, exact fields        | ❌ red |
-| `test_random_throughput` | 200 random msgs, 1/cycle, scoreboard  | ❌ red |
-| `test_backpressure`      | random `m_ready` stalls, no loss      | ❌ red |
-| `test_latency`           | logs accept→valid cycles (target 1)   | ❌ red |
+| Test | Checks |
+|------|--------|
+| `test_reset_idle`                 | `m_valid` low after reset |
+| `test_directed`                   | 3 known messages, exact fields |
+| `test_random_throughput`          | 200 random msgs, 1/cycle, scoreboard |
+| `test_backpressure`               | random `m_ready` stalls, no loss |
+| `test_idle_gaps`                  | idle cycles between msgs → exact beat count (no dups) |
+| `test_reset_midstream`            | sync reset with a parked output beat → clean restart |
+| `test_sustained_throughput`       | 100 msgs ≤ 102 cycles (measures msg/cycle) |
+| `test_malformed_flag_passthrough` | `valid=0` frames pass with flag low, in order |
+| `test_latency`                    | accept→valid = 1 cycle |
 
-Implement `rtl/parser.sv` until all five pass, then record the latency / fmax / resource
-numbers in `docs/build-log.md` and `docs/portfolio-case-study.md`.
+**Measured:** latency 1 cycle · sustained ≈ 0.99 msg/cycle (1/cycle steady state).
+Recorded in `docs/build-log.md`; fmax / LEs pending Quartus (September).
