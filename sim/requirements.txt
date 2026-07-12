@@ -1,0 +1,5 @@
+# Python packages for the simulation/test loop (install inside WSL2).
+#   python3 -m venv .venv && source .venv/bin/activate
+#   pip install -r sim/requirements.txt
+cocotb>=1.9
+pytest>=8.0

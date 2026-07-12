@@ -1,0 +1,28 @@
+name: sim
+
+# Runs the cocotb test suite in the cloud on every push/PR using Icarus Verilog.
+# No FPGA board or local install needed — this is what backs the "tests passing" badge.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  cocotb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Icarus Verilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+
+      - name: Install Python deps
+        run: pip install -r sim/requirements.txt
+
+      # Smoke test for now; add real per-module tests (tb/<dut>/runtest.py) here as they land.
+      - name: Run cocotb tests
+        run: python sim/smoke/runtest.py

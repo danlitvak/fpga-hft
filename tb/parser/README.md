@@ -1,0 +1,44 @@
+# Parser testbench (Step 1)
+
+cocotb testbench for [`rtl/parser.sv`](../../rtl/parser.sv) — the binary market-data parser.
+Test-driven: the suite is **red against the stub** and goes **green** as you implement the module.
+
+## Interface contract (what the tests assume)
+
+Input stream `s_*`, output stream `m_*`, valid/ready handshake on both sides.
+Packed 38-bit message in `s_data`, MSB-first:
+
+| Field            | Width | Bits      |
+|------------------|-------|-----------|
+| `msg_type`       | 2     | `[37:36]` |
+| `symbol_id`      | 6     | `[35:30]` |
+| `price`          | 16    | `[29:14]` |
+| `quantity`       | 12    | `[13:2]`  |
+| `side`           | 1     | `[1]`     |
+| `valid`          | 1     | `[0]` → `msg_valid_flag` |
+
+- Transfer occurs on `s_valid && s_ready` (in) / `m_valid && m_ready` (out).
+- Outputs **registered**: parsed fields + `m_valid` appear 1 cycle after accept.
+- **1 message/cycle** throughput; **no data loss** under output backpressure.
+- `rst` synchronous, active-high.
+
+## Run
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python tb\parser\runtest.py                  # run the suite
+$env:WAVES = 1; python tb\parser\runtest.py  # + waveform -> open sim_build\dump.fst in GTKWave
+```
+
+## Tests
+
+| Test | Checks | On the stub |
+|------|--------|-------------|
+| `test_reset_idle`        | `m_valid` low after reset             | ✅ passes |
+| `test_directed`          | 3 known messages, exact fields        | ❌ red |
+| `test_random_throughput` | 200 random msgs, 1/cycle, scoreboard  | ❌ red |
+| `test_backpressure`      | random `m_ready` stalls, no loss      | ❌ red |
+| `test_latency`           | logs accept→valid cycles (target 1)   | ❌ red |
+
+Implement `rtl/parser.sv` until all five pass, then record the latency / fmax / resource
+numbers in `docs/build-log.md` and `docs/portfolio-case-study.md`.

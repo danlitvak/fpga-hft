@@ -1,0 +1,2 @@
+# Python packages for host-side tools (fake exchange feed, UART driver).
+pyserial>=3.5
