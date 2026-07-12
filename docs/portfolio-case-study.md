@@ -43,15 +43,19 @@ Message format (parser input):
 
 | Module        | Latency (cyc) | Latency (ns) | Throughput | fmax    | LEs used | Critical path |
 |---------------|---------------|--------------|------------|---------|----------|---------------|
-| Parser        | `<<TODO>>`    | `<<TODO>>`   | `<<TODO>>` | `<<TODO>>` | `<<TODO>>` | `<<TODO>>` |
-| Book update   | `<<TODO>>`    | `<<TODO>>`   | `<<TODO>>` | `<<TODO>>` | `<<TODO>>` | `<<TODO>>` |
-| Signal engine | `<<TODO>>`    | `<<TODO>>`   | `<<TODO>>` | `<<TODO>>` | `<<TODO>>` | `<<TODO>>` |
-| Risk check    | `<<TODO>>`    | `<<TODO>>`   | `<<TODO>>` | `<<TODO>>` | `<<TODO>>` | `<<TODO>>` |
-| Full pipeline | `<<TODO>>`    | `<<TODO>>`   | `<<TODO>>` | `<<TODO>>` | `<<TODO>>` | `<<TODO>>` |
+| Parser        | **1** (sim)   | `<<TODO: Quartus>>` | 1 msg/cycle sustained | `<<TODO: Quartus>>` | `<<TODO: Quartus>>` | `<<TODO: Quartus>>` |
+| Book update   | **2** (sim)   | `<<TODO: Quartus>>` | 1 msg/cycle sustained | `<<TODO: Quartus>>` | `<<TODO: Quartus>>` | likely the input-match + regfile-write path |
+| Signal engine | **1** (sim)   | `<<TODO: Quartus>>` | 1 msg/cycle sustained | `<<TODO: Quartus>>` | `<<TODO: Quartus>>` | `<<TODO: Quartus>>` |
+| Risk check    | **1** (sim)   | `<<TODO: Quartus>>` | 1 order/cycle sustained (stateful) | `<<TODO: Quartus>>` | `<<TODO: Quartus>>` | likely the px×qty multiply + 49-bit compare |
+| Full pipeline | **5** (sim: tb count == on-die counter) | `<<TODO: Quartus>>` | 1 msg/cycle (300 msgs / 305 cyc) | `<<TODO: Quartus>>` | `<<TODO: Quartus>>` | `<<TODO: Quartus>>` |
 
-*Methodology note (write this — interviewers ask):* latency measured in sim via the
-input-valid → output-valid cycle counter; fmax and resource usage from the Quartus fitter /
-STA (Slow 1200mV 85C model) on the `10M50DAF484C7G`.
+*Methodology note (write this — interviewers ask):* cycle latency measured two
+independent ways in sim — the cocotb testbench counts accept→valid edges, and the
+design's own `latency_counter` (which only arms on empty-pipe entries, so it never
+times the wrong message) must agree; throughput = messages / total cycles for
+back-to-back streams (the +5 is pipeline fill). fmax and resource usage come from
+the Quartus fitter / STA (Slow 1200mV 85C model) on the `10M50DAF484C7G` — pending
+the September board session.
 
 ## 4. Lessons learned (per stage)
 > This section is what makes the project *yours*. For each stage, write the non-obvious
@@ -67,9 +71,16 @@ STA (Slow 1200mV 85C model) on the `10M50DAF484C7G`.
 
 ## 5. Verification
 - **Testbenches:** cocotb (Python) driving the RTL via Icarus Verilog — same Python that
-  generates the fake exchange feed, reused for sim.
-- **Coverage:** `<<TODO: directed + randomized packet counts, edge cases>>`.
-- **CI:** GitHub Actions runs the cocotb suite on every push (Icarus in the cloud) →
+  generates the fake exchange feed (`sw/feedgen.py`), reused for sim.
+- **Coverage:** 47 self-checking tests across 5 suites (parser 9, order book 12,
+  signal 9, risk 12, integration 5). Every random test scoreboards *every* output
+  field against golden Python models; directed tests pin the edges: empty/full/crossed
+  books, qty saturation, malformed frames, threshold boundaries on both sides, every
+  risk limit at boundary−1/boundary/boundary+1, reset mid-stream, random backpressure
+  on every stage. Integration: 2000 fake-feed messages, 10 fields per beat, plus
+  coverage floors (BUY+SELL signals, accepts, BAND/POSITION/NOTIONAL rejects all
+  reached end-to-end).
+- **CI:** GitHub Actions runs all 6 cocotb suites on every push (Icarus in the cloud) →
   green badge = reproducible, working.
 
 ## 6. Reproduce

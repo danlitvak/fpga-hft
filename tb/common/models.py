@@ -1,41 +1,23 @@
 """Golden reference models for the pipeline stages.
 
-Single source of truth for message packing and stage semantics, shared by the
-per-DUT testbenches (tb/*/test_*.py) and the integration testbench. Each model
-mirrors its RTL module's documented contract, message for message.
+Single source of truth for stage semantics, shared by the per-DUT testbenches
+(tb/*/test_*.py) and the integration testbench. Each model mirrors its RTL
+module's documented contract, message for message.
+
+The wire format (field layout, pack/unpack) is owned by the host feed tool
+sw/feedgen.py and re-exported here so tests and tooling can't drift apart.
 """
 
-# --- message format: (field, width), MSB-first in the packed 38-bit word ------
-FIELDS = [
-    ("msg_type", 2),
-    ("symbol_id", 6),
-    ("price", 16),
-    ("quantity", 12),
-    ("side", 1),
-    ("valid", 1),
-]
-MSG_BITS = sum(w for _, w in FIELDS)
+import sys
+from pathlib import Path
 
-OP_ADD, OP_MOD, OP_DEL, OP_RSVD = 0, 1, 2, 3
-SIDE_BID, SIDE_ASK = 1, 0
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sw"))
+from feedgen import (  # noqa: E402,F401  (re-exported for testbenches)
+    FIELDS, MSG_BITS, OP_ADD, OP_DEL, OP_MOD, OP_RSVD,
+    SIDE_ASK, SIDE_BID, pack, unpack,
+)
+
 SIG_HOLD, SIG_BUY, SIG_SELL = 0, 1, 2
-
-
-def pack(d):
-    """Pack a {field: value} dict into the 38-bit s_data word (MSB-first)."""
-    word = 0
-    for name, width in FIELDS:
-        word = (word << width) | (d[name] & ((1 << width) - 1))
-    return word
-
-
-def unpack(word):
-    """Split a 38-bit word back into a {field: value} dict."""
-    out, shift = {}, 0
-    for name, width in reversed(FIELDS):
-        out[name] = (word >> shift) & ((1 << width) - 1)
-        shift += width
-    return out
 
 
 class BookModel:

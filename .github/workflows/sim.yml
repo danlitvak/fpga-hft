@@ -23,6 +23,22 @@ jobs:
       - name: Install Python deps
         run: pip install -r sim/requirements.txt
 
-      # Smoke test for now; add real per-module tests (tb/<dut>/runtest.py) here as they land.
-      - name: Run cocotb tests
+      # Every runtest.py exits nonzero on failing tests (see get_results usage),
+      # and bash -e makes the first red suite fail the job.
+      - name: Toolchain smoke test
         run: python sim/smoke/runtest.py
+
+      - name: Parser suite (9 tests)
+        run: python tb/parser/runtest.py
+
+      - name: Order book suite (12 tests)
+        run: python tb/order_book/runtest.py
+
+      - name: Signal engine suite (9 tests)
+        run: python tb/signal_engine/runtest.py
+
+      - name: Risk check suite (12 tests)
+        run: python tb/risk_check/runtest.py
+
+      - name: Full-pipeline integration suite (5 tests)
+        run: python tb/integration/runtest.py

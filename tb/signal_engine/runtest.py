@@ -21,6 +21,8 @@ def main():
     build_args = ["-g2012"] if SIM == "icarus" else []
     runner = get_runner(SIM)
     runner.build(
+        build_dir=HERE / "sim_build",   # per-suite dir: suites must not share builds
+        always=True,                    # param/toplevel changes are invisible to the timestamp cache
         sources=[ROOT / "rtl" / "signal_engine.sv"],
         hdl_toplevel="signal_engine",
         build_args=build_args,

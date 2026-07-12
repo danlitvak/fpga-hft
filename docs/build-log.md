@@ -11,7 +11,7 @@ Record measurements as each pipeline version lands.
 | Book update   | 2 cycles (sim-measured) | 1 msg/cycle sustained (100 msgs in 102 cyc) | TBD (Quartus, Sept) | TBD (Quartus, Sept) | 12/12 cocotb tests, 8 levels/side |
 | Signal engine | 1 cycle (sim-measured) | 1 msg/cycle sustained (100 beats in 101 cyc) | TBD (Quartus, Sept) | TBD (Quartus, Sept) | 9/9 cocotb tests |
 | Risk check    | 1 cycle (sim-measured) | 1 order/cycle sustained (100 orders in 101 cyc) | TBD (Quartus, Sept) | TBD (Quartus, Sept) | 12/12 cocotb tests, stateful |
-| Full pipeline | —        | —           | —    | —        |       |
+| Full pipeline | 5 cycles (sim-measured, tb + on-die counter) | 1 msg/cycle sustained (300 msgs in 305 cyc) | TBD (Quartus, Sept) | TBD (Quartus, Sept) | 5/5 e2e tests, 47 tests total |
 
 Target reference: parser 1 cyc / 1 msg-per-cyc, book 2 cyc, signal 1 cyc, risk 1 cyc,
 full pipeline ~5 cyc latency at 1 msg/cycle.
@@ -119,6 +119,41 @@ full pipeline ~5 cyc latency at 1 msg/cycle.
   pass-through beats; 500-beat boundary-heavy random scoreboard; backpressure.
 - Testbench builds the DUT with tight limits via RTL parameter overrides
   (cocotb `parameters=`) — boundaries reachable in a handful of beats.
+
+### 2026-07-12 — Steps 5+6 (sim) DONE: integrated pipeline, 5-cycle wire-to-decision (5/5 green)
+- `rtl/pipeline_top.sv`: parser → order_book → signal_engine → order-gen glue →
+  risk_check, valid/ready between every stage. Order glue: BUY lifts the
+  forwarded best ask, SELL hits the forwarded best bid, fixed ORDER_QTY;
+  HOLD beats flow through (`order_req=0`) so output stays 1 beat/message.
+  Signal context re-registered in lockstep with risk's input accept, so the
+  final beat carries decision + the context it was computed from.
+- `rtl/latency_counter.sv` (plan step 5): on-die probe, arms only when a
+  message enters an **empty** pipeline (in-flight credit counter — arming
+  mid-stream would time the wrong message's exit), holds the last measurement
+  for the HEX displays in September.
+- `sw/feedgen.py` (plan step 8, host side): seeded fake exchange feed —
+  random-walk mid, adds around a real spread, modifies/deletes of live levels,
+  plus deliberate nastiness: crossing aggressions with fast uncross (real
+  feeds don't stay crossed), ops on missing prices, malformed frames, reserved
+  opcodes, zero qtys, burst/gap pacing hints. CLI writes hex/CSV stimulus
+  files; same tool feeds the UART sender later.
+- **Measured (Icarus sim): full pipeline latency = 5 cycles** (parser 1 +
+  book 2 + signal 1 + risk 1), asserted by independent tb counting AND the
+  on-die counter, which agree. **Throughput 300 msgs in 305 cycles ≈ 0.98
+  msg/cycle** (1/cycle steady after 5-cycle fill). Zero loss under a randomly
+  stalling consumer (600-msg scoreboard).
+- e2e coverage on the pinned seed (2000 msgs): 584 BUY / 620 SELL signals,
+  15 accepted orders, 1189 rejects spanning BAND + POSITION + NOTIONAL,
+  517 one-sided/crossed beats — all scoreboarded against the composed golden
+  models, 10 fields per beat.
+- Two toolchain gotchas fixed on the way (worth remembering):
+  1. suites sharing one `sim_build/` reuse each other's compiled binary
+     (timestamp cache, wrong toplevel) → per-suite `build_dir` everywhere;
+  2. the cache also ignores **RTL parameter changes** → `always=True` in every
+     runner. Symptom was a "wrong NOTIONAL_LIMIT" ghost that looked exactly
+     like an RTL bug.
+- Remaining for steps 6+8 (board, September): Quartus timing closure / fmax /
+  LEs, UART byte-framing front-end, LED/HEX board top.
 
 ### 2026-06-26 — Sim environment validated
 - Installed Icarus Verilog 11.0.0 + GTKWave 3.3.100 (Chocolatey, admin shell).

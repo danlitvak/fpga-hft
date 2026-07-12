@@ -27,7 +27,7 @@ Packed 38-bit message in `s_data`, MSB-first:
 ```powershell
 .\.venv\Scripts\Activate.ps1
 python tb\parser\runtest.py                  # run the suite
-$env:WAVES = 1; python tb\parser\runtest.py  # + waveform -> open sim_build\dump.fst in GTKWave
+$env:WAVES = 1; python tb\parser\runtest.py  # + waveform -> open tb\parser\sim_build\dump.fst in GTKWave
 ```
 
 ## Tests (9/9 green as of 2026-07-12)

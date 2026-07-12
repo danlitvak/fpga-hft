@@ -37,10 +37,10 @@ Each step adds to the pipeline. Check off as completed.
 - [x] **2. Fixed-point price calculator** — midprice / spread / imbalance; overflow, signed vs unsigned, combinational vs pipelined *(sim ✅ 2026-07-12: folded into `signal_engine.sv`, Q15.1 half-tick midprice)*
 - [x] **3. Mini order book** — best bid/ask + qty tracker, 8 → 16/32 levels; register files, priority encoders, comparators *(sim ✅ 2026-07-12: 2-cycle latency, 1 msg/cycle, 12 cocotb tests)*
 - [x] **4. Imbalance signal engine** — `bid_qty − ask_qty` → BUY/SELL/HOLD on LEDs *(sim ✅ 2026-07-12: 1-cycle stage, 9 cocotb tests; LED mapping = board work, Sept)*
-- [ ] **5. Latency counter** — cycles from input-valid to output-valid, on HEX
-- [ ] **6. Pipelined feed handler** — pipeline registers, backpressure, hazards, timing closure (target 1 msg/cycle after fill)
+- [x] **5. Latency counter** — cycles from input-valid to output-valid, on HEX *(sim ✅ 2026-07-12: on-die counter reads 5 cycles, matches tb; HEX wiring = board work, Sept)*
+- [x] **6. Pipelined feed handler** — pipeline registers, backpressure, hazards, timing closure (target 1 msg/cycle after fill) *(sim ✅ 2026-07-12: `pipeline_top.sv` 5-stage, 1 msg/cycle sustained, 5-cycle latency; timing closure needs Quartus, Sept)*
 - [x] **7. Hardware risk-check module** — max order size, price band, max position, daily loss → accept/reject *(sim ✅ 2026-07-12: 1-cycle stateful gate, 12 cocotb tests; notional cap stands in for daily-loss P&L)*
-- [ ] **8. Python → FPGA fake exchange feed** — Python generates updates/bursts → UART → FPGA → out
+- [ ] **8. Python → FPGA fake exchange feed** — Python generates updates/bursts → UART → FPGA → out *(host half ✅ 2026-07-12: `sw/feedgen.py` drives the integration sim; UART link = board work, Sept)*
 - [ ] **9. Mini matching engine** *(optional, hardest)* — match when `buy_price >= sell_price`; FIFO, state machines, price-time priority
 
 ## First concrete build
