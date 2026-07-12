@@ -18,6 +18,7 @@ MSG_BITS = sum(w for _, w in FIELDS)
 
 OP_ADD, OP_MOD, OP_DEL, OP_RSVD = 0, 1, 2, 3
 SIDE_BID, SIDE_ASK = 1, 0
+SIG_HOLD, SIG_BUY, SIG_SELL = 0, 1, 2
 
 
 def pack(d):
@@ -89,4 +90,40 @@ class BookModel:
             "best_ask_px": ba if ba is not None else 0,
             "best_ask_qty": self.asks[ba] if ba is not None else 0,
             "crossed": int(bb is not None and ba is not None and bb >= ba),
+        }
+
+
+class SignalModel:
+    """Mirror of rtl/signal_engine.sv: fixed-point decision math + signal."""
+
+    def __init__(self, imb_thresh=64):
+        self.thresh = imb_thresh
+
+    def evaluate(self, snap):
+        """Evaluate one book snapshot beat -> expected signal-stage outputs.
+
+        (Plain method, unrelated to Python's builtin eval - no code execution.)
+        """
+        both = snap["best_bid_valid"] and snap["best_ask_valid"]
+        ok = bool(both and not snap["crossed"])
+        if both:
+            mid2 = snap["best_bid_px"] + snap["best_ask_px"]   # half-tick units
+            spread = snap["best_ask_px"] - snap["best_bid_px"]
+            imb = snap["best_bid_qty"] - snap["best_ask_qty"]
+        else:
+            mid2 = spread = imb = 0
+        if ok and imb > self.thresh:
+            sig = SIG_BUY
+        elif ok and imb < -self.thresh:
+            sig = SIG_SELL
+        else:
+            sig = SIG_HOLD
+        return {
+            "sig": sig,
+            "mid_px_x2": mid2,
+            "spread": spread,
+            "imbalance": imb,
+            "book_ok": int(ok),
+            "fwd_bid_px": snap["best_bid_px"],
+            "fwd_ask_px": snap["best_ask_px"],
         }

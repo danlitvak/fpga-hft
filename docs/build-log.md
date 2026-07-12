@@ -9,7 +9,7 @@ Record measurements as each pipeline version lands.
 |---------------|----------|-------------|------|----------|-------|
 | Parser        | 1 cycle (sim-measured) | 1 msg/cycle sustained (100 msgs in 101 cyc) | TBD (Quartus, Sept) | TBD (Quartus, Sept) | 9/9 cocotb tests |
 | Book update   | 2 cycles (sim-measured) | 1 msg/cycle sustained (100 msgs in 102 cyc) | TBD (Quartus, Sept) | TBD (Quartus, Sept) | 12/12 cocotb tests, 8 levels/side |
-| Signal engine | —        | —           | —    | —        |       |
+| Signal engine | 1 cycle (sim-measured) | 1 msg/cycle sustained (100 beats in 101 cyc) | TBD (Quartus, Sept) | TBD (Quartus, Sept) | 9/9 cocotb tests |
 | Risk check    | —        | —           | —    | —        |       |
 | Full pipeline | —        | —           | —    | —        |       |
 
@@ -80,6 +80,25 @@ full pipeline ~5 cyc latency at 1 msg/cycle.
   cases: empty-book ops, full depth (9th price drops, merge-on-full works),
   crossed books (flag raise/clear incl. the == boundary), qty saturation,
   malformed frames, backpressure with full scoreboard.
+
+### 2026-07-12 — Steps 2+4 DONE: fixed-point price calc + imbalance signal (9/9 green)
+- `rtl/signal_engine.sv` folds the plan's step 2 (price calculator) and step 4
+  (imbalance signal) into one registered stage consuming book snapshots:
+  - **midprice** kept as `mid_px_x2 = bid+ask` — Q15.1 fixed point (half-tick
+    units). Avoids the `>>1` truncation error AND overflow (16b+16b fits 17b
+    exactly). The half tick is real: mid(100,101) = 100.5 = 201 half-ticks.
+  - **spread** signed 17-bit (`ask − bid`; negative ⇔ crossed book).
+  - **imbalance** signed 13-bit (`bid_qty − ask_qty` at best).
+  - **sig** = BUY/SELL only when `book_ok` (two-sided, uncrossed) and
+    |imbalance| strictly exceeds `IMB_THRESH` (param, default 64); else HOLD.
+    One-sided books output zeroed quantities (two-sided math is undefined).
+  - Best prices forwarded (registered) for downstream order pricing.
+- **Measured (Icarus sim):** latency **1 cycle** (asserted exact); **100 beats
+  in 101 cycles ≈ 0.99/cycle** (1/cycle steady state).
+- Verification: threshold boundary pinned on both sides (±T holds, ±(T+1)
+  fires), fixed-point exactness (odd sums, 0xFFFF+0xFFFF), one-sided/empty
+  books, crossed + touching (==) books never fire, 500-snapshot random
+  scoreboard, backpressure. On-board LED mapping of sig happens in September.
 
 ### 2026-06-26 — Sim environment validated
 - Installed Icarus Verilog 11.0.0 + GTKWave 3.3.100 (Chocolatey, admin shell).
